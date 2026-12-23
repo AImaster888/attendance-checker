@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>出勤刷卡驗算</title>
+<style>
+:root{--ink:#1d2730;--mut:#5d6b76;--line:#d5dce1;--bg:#f3f5f6;--sel:#0b5c6b;--soft:#e2f0f2;--warn:#8a4b00}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Microsoft JhengHei",system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:20px}h1{font-size:24px;margin:0}h2{font-size:18px;margin:0 0 10px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+section{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:16px}
+p{margin:4px 0}.mut{color:var(--mut);font-size:14px}.warn{color:var(--warn)}
+button,select,.imp{font:inherit;min-height:38px;padding:5px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);cursor:pointer}
+#q{font:inherit;min-height:38px;padding:5px 12px;border:1px solid var(--line);border-radius:6px;flex:1;max-width:420px}#det .sum td{font-weight:700;background:var(--soft)}
+button:hover,.imp:hover{border-color:var(--sel)}.imp{background:var(--sel);color:#fff;border-color:var(--sel)}
+:focus-visible,.imp:focus-within{outline:3px solid #e39a2d;outline-offset:1px}
+[aria-pressed=true]{background:var(--sel);color:#fff;border-color:var(--sel)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}.row>b{width:44px}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:right;white-space:nowrap}
+th{font-size:14px;color:var(--mut);font-weight:600}th:first-child,td:first-child,.l{text-align:left}
+.grid td{padding:2px}.grid td button{width:100%;border-color:transparent;text-align:right;padding:4px 8px;line-height:1.3}
+.grid td:first-child button{text-align:left;font-weight:600}.grid td button:hover{border-color:var(--sel)}
+.grid td button.on{background:var(--soft);border-color:var(--sel)}.grid small{display:block;color:var(--mut)}.grid tr:last-child{font-weight:700}
+#total{font-size:22px;font-weight:700;margin:0 0 6px}#det tr.pend{color:var(--mut)}#det .raw{white-space:normal;min-width:260px;font-size:14px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}body.drag{outline:4px dashed var(--sel);outline-offset:-8px}
+details{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin-top:16px}summary{cursor:pointer;font-weight:700}table.fmt td{text-align:left;white-space:normal}table.fmt th{text-align:left}table.fmt td:last-child{min-width:250px}a{color:var(--sel)}
+.grid .off{padding:4px 8px}.big{font-size:20px;font-weight:700;margin:0 0 6px}
+</style></head><body><main>
+<header><div><h1>出勤刷卡驗算</h1><p class="mut" id="src"></p></div>
+<div class="row" style="margin:0"><select id="sheet" hidden aria-label="選擇工作表"></select><label class="imp">匯入檔案<input type="file" id="file" accept=".ods,.xls,.xlsx,.csv"></label></div></header>
+<p id="msg" class="warn" role="status"></p>
+<details id="fmt" open><summary>檔案格式說明</summary>
+<p>第一次使用，請先把資料整理成下面的欄位。<span id="sample">可以<a href="sample.csv" download>下載範例檔</a>，照著填再匯入。</span></p>
+<div class="scroll"><table class="fmt"><tr><th>欄位名稱</th><th>必填</th><th>填寫方式</th><th>範例</th></tr>
+<tr><td>日期</td><td>必填</td><td>西元年月日，後面可加星期</td><td>2027-01-05 （二）</td></tr>
+<tr><td>上班卡</td><td>選填</td><td>24 小時制；整天沒刷卡填 00:00</td><td>08:31</td></tr>
+<tr><td>下班卡</td><td>選填</td><td>同上</td><td>17:43</td></tr>
+<tr><td>上下班狀況</td><td>算出席天數要填</td><td>上班日填「正常」或「異常」；放假日留空白</td><td>正常</td></tr>
+<tr><td>刷卡紀錄</td><td>欄位必須有</td><td>時間寫 4 位數字，註記放在括號內</td><td>刷卡：0831、1743(忘刷下班卡)</td></tr>
+<tr><td>差假狀況</td><td>欄位必須有</td><td>假別 （開始日期 時間 —結束日期 時間）[狀態]</td><td>事假 （2027-01-06 15:00 —2027-01-06 16:00）[已批核].</td></tr></table></div>
+<ul><li>欄位名稱要完全相同，順序不拘，上面可以有標題列；多餘的欄位會略過。</li>
+<li>括號內的註記會依內容自動計次。假別名稱可以自訂。</li>
+<li>狀態含「已批核、已核、核准」才計入加總；批核中、駁回、銷假等只列出，不計入。</li>
+<li>同一天請兩張假，就寫兩列，日期和刷卡紀錄重複填。跨日假單每天寫一列。</li>
+<li>一個工作表放一個人的資料；有多個工作表時，右上角可以切換。</li></ul></details>
+<div id="app" hidden>
+<section><h2>每月總表</h2><p class="mut">點任何一格，下方會列出那幾筆明細。</p><div class="scroll"><table id="sum" class="grid"></table></div></section>
+<section id="detail"><h2>明細</h2><div class="row"><b>搜尋</b><input type="search" id="q" aria-label="搜尋明細" placeholder="例如：3月 病假、事假、03-15"></div>
+<div class="row" id="ms"></div><div class="row" id="cs"></div>
+<p id="total" aria-live="polite"></p><p id="sub"></p><p class="mut" id="chk"></p><div class="scroll"><table id="det"></table></div></section>
+<section id="attend"><h2>出席天數</h2><p class="big" id="atT"></p><p class="mut">當天有刷卡就算出席，請幾小時假、半天假的日子也算。整天請假、公假公差另外列出。</p>
+<div class="row" id="pv"><b>檢視</b></div><div class="scroll"><table id="pt" class="grid"></table></div>
+<div id="pd" hidden><p class="big" id="pdT" style="margin-top:14px"></p><div class="scroll"><table id="pl"></table></div></div></section>
+<section><h2>核對原始檔</h2><p class="mut">左邊直接在原始文字中數關鍵字，右邊是本頁解析出的筆數，兩種算法應該相同。</p><div class="scroll"><table id="ver"></table></div><div id="bad"></div></section>
+</div>
+<p class="mut">可匯入 ODS、XLS、XLSX、CSV，須有「日期、刷卡紀錄、差假狀況」欄位。時數扣除 12:30–13:30 午休，8 小時為 1 天。跨日假單逐日計算，每天算 1 次。未核准的假單會列出，但不計入加總。<br>上班日以刷卡檔「上下班狀況」有填的日子計算，放假與颱風假是空白，自動不算。檔案只在這台電腦的瀏覽器內讀取，不會上傳。<br>v1.8｜2026-12-24</p>
+</main>
+<script src="lib/xlsx.full.min.js"></script>
+<script src="core.js"></script>
+<!--PRELOAD-->
+<script src="app.js"></script>
+</body></html>
