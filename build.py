@@ -11,7 +11,7 @@ def inline(m):
     return '<script>' + re.sub(r'</(script)', r'<\\/\1', code, flags=re.I) + '</script>'
 
 
-html = re.sub(r'<script src="([^"]+)"></script>', inline, html)
+html = re.sub(r'<script src="([^"?]+)(?:\?[^"]*)?"></script>', inline, html)
 data = json.dumps({'name': src.name, 'b64': base64.b64encode(src.read_bytes()).decode()}, ensure_ascii=False)
 html = html.replace('<!--PRELOAD-->', f'<script>window.PRELOAD={data}</script>')
 out = root / 'data' / '出勤驗算_含資料.html'
