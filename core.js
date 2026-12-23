@@ -35,10 +35,9 @@ function parse(rows){
   for(const x of [...by.values()].sort((a,b)=>a.d<b.d?-1:1)){
     const {d,w}=x,p=[...x.p].join('；'),add=(cat,time,calc,m,src,state='')=>recs.push({d,w,cat,time,calc,m,src,state});
     raw.誤點+=p.split('誤點').length-1;raw.忘刷卡+=p.split('忘刷').length-1;if(x.bad)raw.系統異常++;
-    let late=false;
     for(const t of new Set([...p.matchAll(/\d{4}\s*[(（][^)）]*[)）]/g)].map(q=>q[0]))){
       const q=/(\d\d)(\d\d)\s*[(（]([^)）]*)/.exec(t),s=`${q[3]}，登記 ${q[1]}:${q[2]}`;let hit=false;
-      const dl=/[^\s、，,\d]*誤點/.exec(q[3]);if(dl){add(dl[0],s,'',null,p);late=hit=true}
+      const dl=/[^\s、，,\d]*誤點/.exec(q[3]);if(dl){add(dl[0],s,'',null,p);hit=true}
       if(q[3].includes('忘刷')){add('忘刷卡',s,'',null,p);hit=true}
       if(!hit)add(q[3]||'其他註記',s,'',null,p);
     }
@@ -64,13 +63,15 @@ function parse(rows){
     }
     // 每日出席：有刷卡就算出席。放假、颱風假、尚未結算的日子「上下班狀況」是空白，不算上班日
     if(!x.work)continue;
-    const worked=/\d{4}/.test(p),k=worked?'出席':!lv.length?'無刷卡無假單':lv.every(q=>isDuty(q.cat))?'公假公差':'整天請假';
-    dayList.push({d,w,k,late,i:worked?x.i:'',o:worked?x.o:'',src:[p,...x.l].filter(Boolean).join('；')});
+    const worked=/\d{4}/.test(p),k=worked?'出席':!lv.length?'無刷卡無假單':lv.every(q=>isDuty(q.cat))?'整天公假公差':'整天請假';
+    dayList.push({d,w,k,cats:[...new Set(recs.filter(r=>r.d===d&&!r.state).map(r=>r.cat))],i:worked?x.i:'',o:worked?x.o:'',src:[p,...x.l].filter(Boolean).join('；')});
   }
   return{recs,dayList,bad,raw};
 }
-// 出席天數與誤點天數對照；只數天數，不評斷準時與否
-function attend(list){const c=k=>list.filter(x=>x.k===k).length,at=c('出席'),late=list.filter(x=>x.late).length;return{work:list.length,at,late,pct:at?(late/at*100).toFixed(1)+'%':'—'}}
+// 每個上班日必屬於 DAYKINDS 其中一種；刷卡註記與假別則是當天有就算 1 天，可同時有好幾項
+const DAYKINDS=['出席','整天請假','整天公假公差','無刷卡無假單'];
+const has=(x,c)=>x.k===c||x.cats.includes(c);
+function share(list,c){const n=list.filter(x=>has(x,c)).length;return{n,pct:list.length?(n/list.length*100).toFixed(1)+'%':'—'}}
 function tally(a){a=a.filter(r=>!r.state);const g={};for(const r of a){const x=g[group(r)]??={n:0,m:0};x.n++;x.m+=r.m||0}return{n:a.length,m:a.reduce((s,r)=>s+(r.m||0),0),timed:a.some(r=>r.m!=null),g}}
 const describe=t=>['請假','加班','刷卡註記'].filter(k=>t.g[k]).map(k=>`${k} ${t.g[k].n} 次${k==='刷卡註記'?'':`，${hd(t.g[k].m)}`}`).join('；')||'0 次';
 const ZH={一:1,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,十:10,十一:11,十二:12};
@@ -81,4 +82,4 @@ function query(s){
 }
 const monthsOf=(Q,months)=>months.filter(m=>+m.slice(5)===Q.mo&&(!Q.yr||+m.slice(0,4)===Q.yr));
 const matches=(r,words,cats)=>words.every(x=>cats.some(c=>c.includes(x))?r.cat.includes(x):`${r.d} ${r.d.slice(5).replace('-','/')} ${r.w} ${r.cat} ${r.time} ${r.m==null?'':r.src}`.includes(x));
-if(typeof module!=='undefined')module.exports={readBook,parse,attend,tally,describe,query,monthsOf,matches,hd};
+if(typeof module!=='undefined')module.exports={readBook,parse,DAYKINDS,has,share,tally,describe,query,monthsOf,matches,hd};

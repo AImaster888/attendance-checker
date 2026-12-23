@@ -1,24 +1,36 @@
 'use strict';
 const $=i=>document.getElementById(i),ORDER=[...FLAGS,'事假','病假','生理假','身心調適','休假','補休','公假','公差','其他'];
-let book,data,cats,months,month='',sel=new Set(),view='month',pick=null;
+let book,data,cats,months,month='',sel=new Set(),view='month',pick=null,dm='',off=new Set(),showPct=true,tab='dash';
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 function btn(t,on,f,c){const b=el('button',t,c);b.type='button';if(on!=null)b.setAttribute('aria-pressed',on);b.onclick=f;return b}
 const head=(t,a,left=[])=>{const r=t.insertRow();a.forEach((x,i)=>r.append(el('th',x,left.includes(i)?'l':'')))};
 const mName=m=>(new Set(months.map(x=>x.slice(0,4))).size>1?m.slice(0,4)+' 年 ':'')+ +m.slice(5)+' 月';
 const by=(ms,c)=>data.recs.filter(r=>(!ms||ms.includes(r.d.slice(0,7)))&&c.has(r.cat));
 
-function drawAttend(){
-  const L=data.dayList,all=attend(L),has=all.late>0;
-  $('atT').textContent=`上班日 ${all.work} 天，出席 ${all.at} 天${has?`；其中誤點 ${all.late} 天，占出席 ${all.pct}`:''}`;
-  $('pv').replaceChildren(el('b','檢視'),...[['month','依月份'],['week','依星期']].map(([k,t])=>btn(t,view===k,()=>{view=k;pick=null;drawAttend()})));
-  const ks=['出席','整天請假','公假公差','無刷卡無假單'].filter(k=>k==='出席'||L.some(x=>x.k===k)),cols=has?[...ks,'誤點']:ks,is=(x,c)=>c==='誤點'?x.late:x.k===c;
-  const keys=view==='month'?months:[...'一二三四五六日'].filter(w=>L.some(x=>x.w===w)),of=k=>k===''?L:L.filter(x=>view==='month'?x.d.startsWith(k):x.w===k),label=k=>k===''?'合計':view==='month'?mName(k):'星期'+k;
-  const t=$('pt');t.replaceChildren();head(t,[view==='month'?'月份':'星期','上班日',...cols,...(has?['誤點占出席']:[])]);
-  for(const k of [...keys,'']){const a=of(k),r=attend(a),tr=t.insertRow();tr.append(el('td',label(k),'off'),el('td',r.work,'off'));
-    for(const c of cols){const n=a.filter(x=>is(x,c)).length,b=btn(n,null,()=>{pick=[k,c];drawAttend();$('pd').scrollIntoView({block:'nearest'})},pick&&pick[0]===k&&pick[1]===c?'on':'');b.setAttribute('aria-label',`${label(k)} ${c} ${n} 天`);tr.insertCell().append(b)}
-    if(has)tr.append(el('td',r.pct,'off'))}
+const mark=c=>c.endsWith('誤點')||FLAGS.includes(c);
+function drawDash(){
+  const all=data.dayList,L=dm?all.filter(x=>x.d.startsWith(dm)):all,per=dm?mName(dm):'全部月份',redo=f=>()=>{f();drawDash()};
+  const kinds=DAYKINDS.filter(k=>k==='出席'||all.some(x=>x.k===k)),items=cats.filter(c=>!isOT(c)),cols=[...kinds,...items].filter(c=>!off.has(c));
+  const open=(k,c)=>()=>{pick=[k,c];drawDash();$('pd').scrollIntoView({block:'nearest'})},is=(k,c)=>pick&&pick[0]===k&&pick[1]===c?'on':'';
+  $('dmr').replaceChildren(el('b','期間'),...['',...months].map(m=>btn(m?mName(m):'全部',dm===m,redo(()=>{dm=m;pick=null}))));
+  $('tiles').replaceChildren(...['上班日',...kinds].map((k,i)=>{const s=i?share(L,k):{n:L.length},b=btn('',null,i?open(dm,k):()=>{},'tile');
+    b.append(el('span',k),el('strong',s.n+' 天'),el('small',i?s.pct:per));b.disabled=!i;return b}));
+  const sw=(t,cs)=>[el('b',t),...cs.map(c=>btn(c,!off.has(c),redo(()=>{off.has(c)?off.delete(c):off.add(c);pick=null})))];
+  $('sw').replaceChildren(el('b','顯示'),btn('全部顯示',null,redo(()=>off.clear())),btn('全部關閉',null,redo(()=>{off=new Set([...kinds,...items]);pick=null})),btn('顯示占比',showPct,redo(()=>{showPct=!showPct})));
+  $('swK').replaceChildren(...sw('出席',kinds));$('swF').replaceChildren(...sw('刷卡',items.filter(mark)));$('swL').replaceChildren(...sw('假別',items.filter(c=>!mark(c))));
+  $('swF').hidden=!items.some(mark);$('swL').hidden=items.every(mark);
+  const bars=items.filter(c=>!off.has(c)).map(c=>[c,share(L,c)]),top=Math.max(1,...bars.map(x=>x[1].n));
+  $('barT').textContent=`${per}各項目天數`;$('bars').replaceChildren(...bars.map(([c,s])=>{const b=btn('',null,open(dm,c),'bar '+is(dm,c)),r=el('span',null,'track'),f=el('i');f.style.width=s.n/top*100+'%';r.append(f);b.title=`${per} ${c} ${s.n} 天，占上班日 ${s.pct}`;
+    b.append(el('span',c),r,el('span',s.n+' 天'),el('span',showPct?s.pct:'','mut'));return b}));
+  if(!bars.length)$('bars').append(el('p','請在上方打開要看的項目。','mut'));
+  $('dmr').hidden=tab==='attend'&&view==='month';$('pv').replaceChildren(el('b','列表'),...[['month','依月份'],['week','依星期']].map(([k,t])=>btn(t,view===k,redo(()=>{view=k;pick=null}))));
+  const W=view==='week',B=W?L:all,keys=W?[...'一二三四五六日'].filter(w=>B.some(x=>x.w===w)).map(w=>'w'+w):months,tot=W?dm:'';
+  const of=k=>k[0]==='w'?L.filter(x=>x.w===k[1]):k?all.filter(x=>x.d.startsWith(k)):all,label=k=>k[0]==='w'?'星期'+k[1]:k?mName(k):'合計';
+  const t=$('pt');t.replaceChildren();head(t,[W?'星期':'月份','上班日',...cols]);
+  for(const k of [...keys,tot]){const last=k===tot,a=last?B:of(k),n=last?'合計':label(k),tr=t.insertRow();tr.append(el('td',n,'off'),el('td',a.length,'off'));
+    for(const c of cols){const s=share(a,c),b=btn(s.n,null,open(k,c),is(k,c));if(showPct)b.append(el('small',s.pct));b.setAttribute('aria-label',`${n} ${c} ${s.n} 天，占上班日 ${s.pct}`);tr.insertCell().append(b)}}
   $('pd').hidden=!pick;if(!pick)return;
-  const a=of(pick[0]).filter(x=>is(x,pick[1]));$('pdT').textContent=`${pick[0]?label(pick[0])+' ':''}${pick[1]}：${a.length} 天`;
+  const a=of(pick[0]).filter(x=>has(x,pick[1]));$('pdT').textContent=`${pick[0]?label(pick[0])+(W&&dm&&pick[0][0]==='w'?`（${per}）`:''):'全部月份'} ${pick[1]}：${a.length} 天`;
   const q=$('pl');q.replaceChildren();if(!a.length)return;head(q,['日期','上班','下班','原始紀錄'],[1,2,3]);
   for(const x of a){const tr=q.insertRow();[[`${x.d}（${x.w}）`],[x.i||'—','l'],[x.o||'—','l'],[x.src,'l raw']].forEach(([v,c])=>tr.append(el('td',v,c)))}
 }
@@ -44,7 +56,13 @@ function draw(){
     [[`${r.d}（${r.w}）`],[r.cat,'l'],[r.time,'l'],[r.calc||'—'],[r.state?'未計入':n],[r.m==null||r.state?'—':num(m/60)],[r.src,'l raw']].forEach(([x,c])=>tr.append(el('td',x,c)))}
   const tr=q.insertRow();tr.className='sum';tr.append(el('td','合計'));const c=el('td',describe(t));c.colSpan=5;tr.append(c,el('td',''));
 }
-function go(m,c){$('q').value='';month=m;sel=c;draw();$('detail').scrollIntoView({block:'start'})}
+function go(m,c){$('q').value='';month=m;sel=c;draw();openTab('detail')}
+const TABS={dash:'儀表板',attend:'出席天數',sum:'每月總表',detail:'明細',ver:'核對原始檔'};
+function openTab(k){
+  $('tabs').replaceChildren(...Object.entries(TABS).map(([i,t])=>btn(t,i===k,()=>openTab(i))));
+  document.querySelectorAll('[data-tab]').forEach(e=>e.hidden=!e.dataset.tab.split(' ').includes(k));
+  $('dashT').textContent=TABS[k];tab=k;pick=null;drawDash();scrollTo(0,0);
+}
 function verify(){
   const v=$('ver');v.replaceChildren();head(v,['項目','原始檔','本頁筆數','結果']);const R=data.recs,W=data.raw,cnt=c=>R.filter(r=>c==='誤點'?r.m==null&&r.cat.endsWith(c):r.cat===c).length;
   for(const [k,a,b] of [...FLAGS.map(c=>[c,W[c],cnt(c)]).filter(x=>x[0]!=='誤點'||x[1]||x[2]),['假單（含加班、未核准）',W.假單,R.filter(r=>r.m!=null).length]]){
@@ -55,7 +73,7 @@ function verify(){
 function show(i){
   data=parse(book.sheets[i].rows);const rk=c=>{const n=ORDER.indexOf(c.endsWith('誤點')?'誤點':c);return n<0?99:n};
   cats=[...new Set(data.recs.map(r=>r.cat))].sort((a,b)=>rk(a)-rk(b));months=[...new Set([...data.recs,...data.dayList].map(r=>r.d.slice(0,7)))].sort();
-  month='';pick=null;$('q').value='';sel=new Set(cats);$('app').hidden=false;$('src').textContent='目前資料：'+book.name;verify();drawAttend();draw();
+  month=dm='';pick=null;off.clear();$('q').value='';sel=new Set(cats);$('app').hidden=false;$('src').textContent='目前資料：'+book.name;verify();drawDash();draw();openTab('dash');
 }
 function load(name,buf){
   const ok=readBook(buf,name).filter(s=>{const p=parse(s.rows);return p&&(p.recs.length||p.dayList.length)});
