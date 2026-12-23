@@ -20,18 +20,20 @@ assert.deepEqual(cats('刷卡：0900(甲誤點15分)、0915'),['甲誤點']);ass
 assert.equal(P(L('2027-01-06','事假 （2027-01-06 08:30 —2027-01-06 09:30）[已批核]. 病假 （2027-01-06 09:30 —2027-01-06 10:30）[已批核].')).recs.length,2);
 const two='刷卡：0900(甲誤點)、0913';r=P(K('2027-01-06','09:00',two,'事假 （2027-01-06 13:30 —2027-01-06 14:30）[已批核].'),K('2027-01-06','09:00',two,'其他 （2027-01-06 14:30 —2027-01-06 17:30）[已批核].'));
 assert.equal(r.recs.filter(x=>x.cat==='甲誤點').length,1);assert.equal(r.dayList.length,1);
-r=P(K('2027-01-06','09:00','刷卡：0900(甲誤點)、0913'),K('2027-01-07','13:20','刷卡：1320','事假 （2027-01-07 08:30 —2027-01-07 12:30）[已批核].'),L('2027-01-08','病假 （2027-01-08 08:30 —2027-01-08 17:30）[已批核].'));assert.deepEqual(['出席','甲誤點','忘刷卡','事假','病假','整天請假'].map(c=>C.share(r.dayList,c).n),[2,1,0,1,1,1]);assert.equal(C.share(r.dayList,'甲誤點').pct,'33.3%');
+r=P(K('2027-01-06','09:00','刷卡：0900(甲誤點)、0913'),K('2027-01-07','13:20','刷卡：1320','事假 （2027-01-07 08:30 —2027-01-07 12:30）[已批核].'),L('2027-01-08','病假 （2027-01-08 08:30 —2027-01-08 17:30）[已批核].'));assert.deepEqual([C.WORK,C.LEAVE,C.GAP,'事假','病假'].map(c=>C.share(r.dayList,c,true).m),[720,720,0,240,480]);assert.equal(C.share(r.dayList,C.WORK,true).txt,'1 天 4 小時');assert.deepEqual(['甲誤點','忘刷卡'].map(c=>C.share(r.dayList,c).n),[1,0]);assert.equal(C.share(r.dayList,'甲誤點').pct,'33.3%');
+// 沒刷卡：沒假單、假單未核准、只請半天，都要列為無刷卡無假單
+r=P(L('2027-01-06',''),L('2027-01-07','事假 （2027-01-07 08:30 —2027-01-07 17:30）[批核中].'),L('2027-01-08','事假 （2027-01-08 08:30 —2027-01-08 12:30）[已批核].'));assert.deepEqual(r.dayList.map(x=>x.min[C.GAP]),[480,480,240]);assert.deepEqual([0,60,480,540].map(C.dh),['0 天','1 小時','1 天','1 天 1 小時']);
 // 狀況空白（放假、颱風假、假日自行刷卡）不算上班日，也不影響刷卡註記
 r=P(['2027-01-06 （三）'],['2027-01-09 （六）','','','','刷卡：0922、1717'],K('2027-01-07','08:50','刷卡：0850'));assert.deepEqual(r.dayList.map(x=>x.d),['2027-01-07']);
 // Excel 的日期、時間儲存格（不是文字）
 for(const bookType of ['xlsx','biff8']){
   const ws=XLSX.utils.aoa_to_sheet([H,[{t:'n',v:46391,z:'m/d/yy'},{t:'n',v:.365,z:'h:mm'},{t:'n',v:.75,z:'h:mm'},'正常','刷卡：0846、1800','']]),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'a');
-  const d=C.parse(C.readBook(new Uint8Array(XLSX.write(wb,{type:'buffer',bookType})).buffer,'a.'+bookType)[0].rows).dayList;assert.equal(d.length,1,bookType);assert.equal(d[0].d,'2027-01-04',bookType);assert.equal(d[0].k,'出席',bookType);
+  const d=C.parse(C.readBook(new Uint8Array(XLSX.write(wb,{type:'buffer',bookType})).buffer,'a.'+bookType)[0].rows).dayList;assert.equal(d.length,1,bookType);assert.equal(d[0].d,'2027-01-04',bookType);assert.equal(d[0].min[C.WORK],480,bookType);
 }
 // 網頁說明上的格式範例必須真的讀得到
 const fmt=[...fs.readFileSync(__dirname+'/index.html','utf8').matchAll(/<tr><td>(.*?)<\/td>.*?<td>([^<]*)<\/td><\/tr>/g)].map(m=>[m[1],m[2]]);
 r=C.parse([fmt.map(x=>x[0]),fmt.map(x=>x[1].replace('2027-01-05 （二）','2027-01-06 （三）'))]);assert.deepEqual(r.recs.map(x=>x.cat),['忘刷卡','事假']);assert.equal(r.bad.length,0);
 // 範例檔
 const s=C.parse(C.readBook(fs.readFileSync(__dirname+'/sample.csv'),'sample.csv')[0].rows);
-assert.equal(s.dayList.length,6);assert.equal(C.share(s.dayList,'出席').n,3);assert.equal(C.share(s.dayList,'忘刷卡').n,1);assert.equal(C.DAYKINDS.reduce((a,k)=>a+C.share(s.dayList,k).n,0),6);assert.equal(s.bad.length,0);
+assert.equal(s.dayList.length,6);assert.deepEqual(C.KINDS.map(k=>C.share(s.dayList,k,true).txt),['2 天 5.5 小時','3 天 2.5 小時','0 天']);assert.equal(C.share(s.dayList,'忘刷卡').n,1);assert.equal(C.KINDS.reduce((a,k)=>a+C.share(s.dayList,k,true).m,0),6*480);assert.equal(s.bad.length,0);
 console.log('測試全部通過');

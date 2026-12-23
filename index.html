@@ -26,7 +26,7 @@ details{background:#fff;border:1px solid var(--line);border-radius:8px;padding:1
 .grid .off{padding:4px 8px}.big{font-size:20px;font-weight:700;margin:0 0 6px}
 h3{font-size:16px;margin:16px 0 6px}
 #tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile{text-align:left;padding:10px 14px}.tile span,.tile small{display:block;color:var(--mut);font-size:14px}.tile strong{font-size:26px;line-height:1.3}.tile:disabled{color:inherit;cursor:default;border-color:var(--line)}
-.bar{display:grid;grid-template-columns:110px 1fr 60px 60px;gap:10px;align-items:center;width:100%;min-height:32px;padding:2px 8px;border-color:transparent;text-align:right}.bar>span:first-child{text-align:left}.bar.on{background:var(--soft);border-color:var(--sel)}.track{height:14px}.track i{display:block;height:100%;background:var(--sel);border-radius:0 4px 4px 0}
+.bar{display:grid;grid-template-columns:110px 1fr 120px 60px;gap:10px;align-items:center;width:100%;min-height:32px;padding:2px 8px;border-color:transparent;text-align:right}.bar>span:first-child{text-align:left}.bar.on{background:var(--soft);border-color:var(--sel)}.track{height:14px}.track i{display:block;height:100%;background:var(--sel);border-radius:0 4px 4px 0}
 #pt td:first-child,#pt th:first-child{position:sticky;left:0;background:#fff}
 [hidden]{display:none!important}#tabs{position:sticky;top:0;z-index:2;background:var(--bg);margin:10px 0 -6px;padding:8px 0}#tabs button{font-weight:700;padding:8px 18px}
 #sw,#swK,#swF,#swL{margin-bottom:5px}#sw button,#swK button,#swF button,#swL button{min-height:30px;padding:2px 10px;font-size:14px}
@@ -38,11 +38,11 @@ h3{font-size:16px;margin:16px 0 6px}
 <div id="app" hidden>
 <nav class="row" id="tabs" aria-label="切換頁面"></nav>
 <section data-tab="dash attend"><h2 id="dashT"></h2><div class="row" id="dmr"></div><div data-tab="dash"><div id="tiles"></div>
-<p class="mut">當天有刷卡就算出席，請幾小時假、半天假的日子也算。</p></div>
+<p class="mut">上班日＝刷卡到班＋請假合計。每個上班日 8 小時，請假幾小時就算幾小時，不分假別（公假、公差也算在內），其餘算刷卡到班。</p></div>
 <div class="row" id="sw"></div><div class="row" id="swK"></div><div class="row" id="swF"></div><div class="row" id="swL"></div>
-<div data-tab="dash"><h3 id="barT"></h3><div id="bars"></div></div>
+<div data-tab="dash"><div id="bars"></div></div>
 <div data-tab="attend"><div class="row" id="pv"></div><div class="scroll"><table id="pt" class="grid"></table></div></div>
-<p class="mut">單位是天，占比都是占上班日。同一天可能同時有幾項（例如忘刷卡又請假），所以各項占比加起來不會剛好 100%。點數字可看是哪幾天。</p>
+<p class="mut">8 小時＝1 天，占比都是占上班日。各假別相加＝請假合計。刷卡註記（例如忘刷卡）沒有時數，當天有就算 1 天，不加進上班日。點數字可看是哪幾天。</p>
 <div id="pd" hidden><p class="big" id="pdT" style="margin-top:14px"></p><div class="scroll box"><table id="pl"></table></div></div></section>
 <section data-tab="sum"><h2>每月總表</h2><p class="mut">點任何一格，會切到「明細」列出那幾筆。</p><div class="scroll"><table id="sum" class="grid"></table></div></section>
 <section data-tab="detail"><h2>明細</h2><div class="row"><b>搜尋</b><input type="search" id="q" aria-label="搜尋明細" placeholder="例如：3月 病假、事假、03-15"></div>
@@ -56,7 +56,7 @@ h3{font-size:16px;margin:16px 0 6px}
 <tr><td>日期</td><td>必填</td><td>西元年月日，後面可加星期</td><td>2027-01-05 （二）</td></tr>
 <tr><td>上班卡</td><td>選填</td><td>24 小時制；整天沒刷卡填 00:00</td><td>08:31</td></tr>
 <tr><td>下班卡</td><td>選填</td><td>同上</td><td>17:43</td></tr>
-<tr><td>上下班狀況</td><td>算出席天數要填</td><td>上班日填「正常」或「異常」；放假日留空白</td><td>正常</td></tr>
+<tr><td>上下班狀況</td><td>算上班日要填</td><td>上班日填「正常」或「異常」；放假日留空白</td><td>正常</td></tr>
 <tr><td>刷卡紀錄</td><td>欄位必須有</td><td>時間寫 4 位數字，註記放在括號內</td><td>刷卡：0831、1743(忘刷下班卡)</td></tr>
 <tr><td>差假狀況</td><td>欄位必須有</td><td>假別 （開始日期 時間 —結束日期 時間）[狀態]</td><td>事假 （2027-01-06 15:00 —2027-01-06 16:00）[已批核].</td></tr></table></div>
 <ul><li>欄位名稱要完全相同，順序不拘，上面可以有標題列；多餘的欄位會略過。</li>
@@ -64,10 +64,10 @@ h3{font-size:16px;margin:16px 0 6px}
 <li>狀態含「已批核、已核、核准」才計入加總；批核中、駁回、銷假等只列出，不計入。</li>
 <li>同一天請兩張假，就寫兩列，日期和刷卡紀錄重複填。跨日假單每天寫一列。</li>
 <li>一個工作表放一個人的資料；有多個工作表時，右上角可以切換。</li></ul></details>
-<p class="mut">可匯入 ODS、XLS、XLSX、CSV，須有「日期、刷卡紀錄、差假狀況」欄位。時數扣除 12:30–13:30 午休，8 小時為 1 天。跨日假單逐日計算，每天算 1 次。未核准的假單會列出，但不計入加總。<br>上班日以刷卡檔「上下班狀況」有填的日子計算，放假與颱風假是空白，自動不算。檔案只在這台電腦的瀏覽器內讀取，不會上傳。<br>v1.9｜2026-12-24</p>
+<p class="mut">可匯入 ODS、XLS、XLSX、CSV，須有「日期、刷卡紀錄、差假狀況」欄位。時數扣除 12:30–13:30 午休，8 小時為 1 天。跨日假單逐日計算，每天算 1 次。未核准的假單會列出，但不計入加總。<br>上班日以刷卡檔「上下班狀況」有填的日子計算，放假與颱風假是空白，自動不算。檔案只在這台電腦的瀏覽器內讀取，不會上傳。<br>v1.10｜2026-12-24</p>
 </main>
 <script src="lib/xlsx.full.min.js"></script>
-<script src="core.js?v=1.9"></script>
+<script src="core.js?v=1.10"></script>
 <!--PRELOAD-->
-<script src="app.js?v=1.9"></script>
+<script src="app.js?v=1.10"></script>
 </body></html>

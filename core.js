@@ -4,10 +4,13 @@ const FLAGS=['誤點','忘刷卡','系統異常'],DAY=480;
 const mn=t=>{const [h,m]=t.split(':');return +h*60+ +m};
 const num=h=>String(+h.toFixed(2));
 const days=m=>m<DAY?'':`${Math.floor(m/DAY)} 天${m%DAY?` ${num(m%DAY/60)} 小時`:''}`;
+const dh=m=>[m>=DAY||!m?`${Math.floor(m/DAY)} 天`:'',m%DAY?`${num(m%DAY/60)} 小時`:''].filter(Boolean).join(' ');
 const hd=m=>`${num(m/60)} 小時${days(m)?` = ${days(m)}`:''}`;
-const isOT=c=>c.includes('加班'),isDuty=c=>/^公[假差出]/.test(c);
+const isOT=c=>c.includes('加班');
 const group=r=>r.m==null?'刷卡註記':isOT(r.cat)?'加班':'請假';
 const stateOf=s=>/駁回|退|銷|撤|不准|不同意|作廢|未核|未批/.test(s)?'無效':/批核中|審核中|簽核中/.test(s)?'批核中':/已批核|已核|核准/.test(s)?'':'狀態不明';
+
+const WORK='刷卡到班',LEAVE='請假合計',GAP='無刷卡無假單',KINDS=[WORK,LEAVE,GAP];
 
 function readBook(buf,name){
   let wb;
@@ -42,7 +45,7 @@ function parse(rows){
       if(!hit)add(q[3]||'其他註記',s,'',null,p);
     }
     if(x.bad)add('系統異常',`${x.i}–${x.o}`,'',null,[p,...x.l].join('；'));
-    const lv=[];
+    const lv={};
     for(const l of x.l){
       raw.假單+=(l.match(/[[［][^\]］]*[\]］]/g)||[]).length||1;
       const re=/([^\s（(\]］.。、；;/]+)\s*[（(]\s*(\d{4}-\d\d-\d\d)\s+(\d\d?:\d\d)\s*[—–\-~～]+\s*(\d{4}-\d\d-\d\d)\s+(\d\d?:\d\d)\s*[）)]\s*[[［]([^\]］]*)[\]］]/g;
@@ -57,21 +60,23 @@ function parse(rows){
         if(b<a){bad.push(`${d}　${k[0]}（結束早於開始）`);continue}
         const f=v=>`${String(Math.floor(v/60)).padStart(2,'0')}:${String(v%60).padStart(2,'0')}`,state=stateOf(status);
         add(cat,`${f(a)}–${f(b)}`,n?`${num((b-a)/60)} − 午休 ${num(n/60)} = ${num(m/60)}`:num(m/60),m,k[0],state);
-        if(!isOT(cat)&&(state===''||state==='批核中'))lv.push({cat,a,b,state});
+        if(!isOT(cat)&&!state)lv[cat]=(lv[cat]||0)+m;
       }
       const rest=l.replace(re,'').replace(/[\s.。、；;/]/g,'');if(rest)bad.push(`${d}　${l}`);
     }
-    // 每日出席：有刷卡就算出席。放假、颱風假、尚未結算的日子「上下班狀況」是空白，不算上班日
+    // 每個上班日 8 小時＝刷卡到班＋請假（不分假別）；沒刷卡又沒請滿的部分另列。放假、颱風假「上下班狀況」是空白，不算上班日
     if(!x.work)continue;
-    const worked=/\d{4}/.test(p),k=worked?'出席':!lv.length?'無刷卡無假單':lv.every(q=>isDuty(q.cat))?'整天公假公差':'整天請假';
-    dayList.push({d,w,k,cats:[...new Set(recs.filter(r=>r.d===d&&!r.state).map(r=>r.cat))],i:worked?x.i:'',o:worked?x.o:'',src:[p,...x.l].filter(Boolean).join('；')});
+    const worked=/\d{4}/.test(p),off=Object.values(lv).reduce((a,b)=>a+b,0),rest=Math.max(0,DAY-off);
+    dayList.push({d,w,min:{...lv,[WORK]:worked?rest:0,[LEAVE]:off,[GAP]:worked?0:rest},cats:[...new Set(recs.filter(r=>r.d===d&&!r.state).map(r=>r.cat))],i:worked?x.i:'',o:worked?x.o:'',src:[p,...x.l].filter(Boolean).join('；')});
   }
   return{recs,dayList,bad,raw};
 }
-// 每個上班日必屬於 DAYKINDS 其中一種；刷卡註記與假別則是當天有就算 1 天，可同時有好幾項
-const DAYKINDS=['出席','整天請假','整天公假公差','無刷卡無假單'];
-const has=(x,c)=>x.k===c||x.cats.includes(c);
-function share(list,c){const n=list.filter(x=>has(x,c)).length;return{n,pct:list.length?(n/list.length*100).toFixed(1)+'%':'—'}}
+// 到班與假別（timed）用時數換算成天，KINDS 三項相加必等於上班日；刷卡註記沒有時數，當天有就算 1 天
+const has=(x,c)=>x.min[c]>0||x.cats.includes(c);
+function share(list,c,timed){
+  const n=list.filter(x=>has(x,c)).length,m=timed?list.reduce((a,x)=>a+(x.min[c]||0),0):n*DAY;
+  return{n,m,txt:dh(m),pct:list.length?(m/DAY/list.length*100).toFixed(1)+'%':'—'};
+}
 function tally(a){a=a.filter(r=>!r.state);const g={};for(const r of a){const x=g[group(r)]??={n:0,m:0};x.n++;x.m+=r.m||0}return{n:a.length,m:a.reduce((s,r)=>s+(r.m||0),0),timed:a.some(r=>r.m!=null),g}}
 const describe=t=>['請假','加班','刷卡註記'].filter(k=>t.g[k]).map(k=>`${k} ${t.g[k].n} 次${k==='刷卡註記'?'':`，${hd(t.g[k].m)}`}`).join('；')||'0 次';
 const ZH={一:1,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,十:10,十一:11,十二:12};
@@ -82,4 +87,4 @@ function query(s){
 }
 const monthsOf=(Q,months)=>months.filter(m=>+m.slice(5)===Q.mo&&(!Q.yr||+m.slice(0,4)===Q.yr));
 const matches=(r,words,cats)=>words.every(x=>cats.some(c=>c.includes(x))?r.cat.includes(x):`${r.d} ${r.d.slice(5).replace('-','/')} ${r.w} ${r.cat} ${r.time} ${r.m==null?'':r.src}`.includes(x));
-if(typeof module!=='undefined')module.exports={readBook,parse,DAYKINDS,has,share,tally,describe,query,monthsOf,matches,hd};
+if(typeof module!=='undefined')module.exports={readBook,parse,KINDS,WORK,LEAVE,GAP,has,share,tally,describe,query,monthsOf,matches,hd,dh};

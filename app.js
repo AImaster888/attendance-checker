@@ -7,32 +7,34 @@ const head=(t,a,left=[])=>{const r=t.insertRow();a.forEach((x,i)=>r.append(el('t
 const mName=m=>(new Set(months.map(x=>x.slice(0,4))).size>1?m.slice(0,4)+' 年 ':'')+ +m.slice(5)+' 月';
 const by=(ms,c)=>data.recs.filter(r=>(!ms||ms.includes(r.d.slice(0,7)))&&c.has(r.cat));
 
-const mark=c=>c.endsWith('誤點')||FLAGS.includes(c);
+const timed=c=>KINDS.includes(c)||data.recs.some(r=>r.cat===c&&r.m!=null),mark=c=>!timed(c),of1=(l,c)=>share(l,c,timed(c));
 function drawDash(){
   const all=data.dayList,L=dm?all.filter(x=>x.d.startsWith(dm)):all,per=dm?mName(dm):'全部月份',redo=f=>()=>{f();drawDash()};
-  const kinds=DAYKINDS.filter(k=>k==='出席'||all.some(x=>x.k===k)),items=cats.filter(c=>!isOT(c)),cols=[...kinds,...items].filter(c=>!off.has(c));
+  const kinds=KINDS.filter(k=>k!==GAP||all.some(x=>x.min[k])),items=cats.filter(c=>!isOT(c)),cols=[...kinds,...items].filter(c=>!off.has(c));
   const open=(k,c)=>()=>{pick=[k,c];drawDash();$('pd').scrollIntoView({block:'nearest'})},is=(k,c)=>pick&&pick[0]===k&&pick[1]===c?'on':'';
   $('dmr').replaceChildren(el('b','期間'),...['',...months].map(m=>btn(m?mName(m):'全部',dm===m,redo(()=>{dm=m;pick=null}))));
-  $('tiles').replaceChildren(...['上班日',...kinds].map((k,i)=>{const s=i?share(L,k):{n:L.length},b=btn('',null,i?open(dm,k):()=>{},'tile');
-    b.append(el('span',k),el('strong',s.n+' 天'),el('small',i?s.pct:per));b.disabled=!i;return b}));
+  $('tiles').replaceChildren(...['上班日',...kinds].map((k,i)=>{const s=i?of1(L,k):{txt:L.length+' 天'},b=btn('',null,i?open(dm,k):()=>{},'tile');
+    b.append(el('span',k),el('strong',s.txt),el('small',i?s.pct:per));b.disabled=!i;return b}));
   const sw=(t,cs)=>[el('b',t),...cs.map(c=>btn(c,!off.has(c),redo(()=>{off.has(c)?off.delete(c):off.add(c);pick=null})))];
   $('sw').replaceChildren(el('b','顯示'),btn('全部顯示',null,redo(()=>off.clear())),btn('全部關閉',null,redo(()=>{off=new Set([...kinds,...items]);pick=null})),btn('顯示占比',showPct,redo(()=>{showPct=!showPct})));
-  $('swK').replaceChildren(...sw('出席',kinds));$('swF').replaceChildren(...sw('刷卡',items.filter(mark)));$('swL').replaceChildren(...sw('假別',items.filter(c=>!mark(c))));
+  $('swK').replaceChildren(...sw('合計',kinds));$('swF').replaceChildren(...sw('刷卡',items.filter(mark)));$('swL').replaceChildren(...sw('假別',items.filter(c=>!mark(c))));
   $('swF').hidden=!items.some(mark);$('swL').hidden=items.every(mark);
-  const bars=items.filter(c=>!off.has(c)).map(c=>[c,share(L,c)]),top=Math.max(1,...bars.map(x=>x[1].n));
-  $('barT').textContent=`${per}各項目天數`;$('bars').replaceChildren(...bars.map(([c,s])=>{const b=btn('',null,open(dm,c),'bar '+is(dm,c)),r=el('span',null,'track'),f=el('i');f.style.width=s.n/top*100+'%';r.append(f);b.title=`${per} ${c} ${s.n} 天，占上班日 ${s.pct}`;
-    b.append(el('span',c),r,el('span',s.n+' 天'),el('span',showPct?s.pct:'','mut'));return b}));
+  const bars=items.filter(c=>!off.has(c)).map(c=>[c,of1(L,c)]),top=Math.max(1,...bars.map(x=>x[1].m));
+  const bar=([c,s])=>{const b=btn('',null,open(dm,c),'bar '+is(dm,c)),r=el('span',null,'track'),f=el('i');f.style.width=s.m/top*100+'%';r.append(f);b.title=`${per} ${c} ${s.txt}，占上班日 ${s.pct}`;
+    b.append(el('span',c),r,el('span',s.txt),el('span',showPct?s.pct:'','mut'));return b};
+  const grp=(t,f)=>{const g=bars.filter(x=>f(x[0]));return g.length?[el('h3',per+t),...g.map(bar)]:[]};
+  $('bars').replaceChildren(...grp('刷卡註記（有幾天）',mark),...grp('各假別（時數換算成天）',timed));
   if(!bars.length)$('bars').append(el('p','請在上方打開要看的項目。','mut'));
   $('dmr').hidden=tab==='attend'&&view==='month';$('pv').replaceChildren(el('b','列表'),...[['month','依月份'],['week','依星期']].map(([k,t])=>btn(t,view===k,redo(()=>{view=k;pick=null}))));
   const W=view==='week',B=W?L:all,keys=W?[...'一二三四五六日'].filter(w=>B.some(x=>x.w===w)).map(w=>'w'+w):months,tot=W?dm:'';
   const of=k=>k[0]==='w'?L.filter(x=>x.w===k[1]):k?all.filter(x=>x.d.startsWith(k)):all,label=k=>k[0]==='w'?'星期'+k[1]:k?mName(k):'合計';
   const t=$('pt');t.replaceChildren();head(t,[W?'星期':'月份','上班日',...cols]);
   for(const k of [...keys,tot]){const last=k===tot,a=last?B:of(k),n=last?'合計':label(k),tr=t.insertRow();tr.append(el('td',n,'off'),el('td',a.length,'off'));
-    for(const c of cols){const s=share(a,c),b=btn(s.n,null,open(k,c),is(k,c));if(showPct)b.append(el('small',s.pct));b.setAttribute('aria-label',`${n} ${c} ${s.n} 天，占上班日 ${s.pct}`);tr.insertCell().append(b)}}
+    for(const c of cols){const s=of1(a,c),b=btn(s.txt,null,open(k,c),is(k,c));if(showPct)b.append(el('small',s.pct));b.setAttribute('aria-label',`${n} ${c} ${s.txt}，占上班日 ${s.pct}`);tr.insertCell().append(b)}}
   $('pd').hidden=!pick;if(!pick)return;
-  const a=of(pick[0]).filter(x=>has(x,pick[1]));$('pdT').textContent=`${pick[0]?label(pick[0])+(W&&dm&&pick[0][0]==='w'?`（${per}）`:''):'全部月份'} ${pick[1]}：${a.length} 天`;
-  const q=$('pl');q.replaceChildren();if(!a.length)return;head(q,['日期','上班','下班','原始紀錄'],[1,2,3]);
-  for(const x of a){const tr=q.insertRow();[[`${x.d}（${x.w}）`],[x.i||'—','l'],[x.o||'—','l'],[x.src,'l raw']].forEach(([v,c])=>tr.append(el('td',v,c)))}
+  const c=pick[1],T=timed(c),a=of(pick[0]).filter(x=>has(x,c));$('pdT').textContent=`${pick[0]?label(pick[0])+(W&&dm&&pick[0][0]==='w'?`（${per}）`:''):'全部月份'} ${c}：${T?`${of1(a,c).txt}，分布在 `:''}${a.length} 天`;
+  const q=$('pl');q.replaceChildren();if(!a.length)return;head(q,['日期','上班','下班',...(T?['小時']:[]),'原始紀錄'],[1,2,T?4:3]);
+  for(const x of a){const tr=q.insertRow();[[`${x.d}（${x.w}）`],[x.i||'—','l'],[x.o||'—','l'],...(T?[[num(x.min[c]/60||0)]]:[]),[x.src,'l raw']].forEach(([v,c])=>tr.append(el('td',v,c)))}
 }
 function draw(){
   const Q=query($('q').value),ems=Q.mo?monthsOf(Q,months):month?[month]:null,isM=m=>m?ems&&ems.length===1&&ems[0]===m:!ems;
@@ -57,7 +59,7 @@ function draw(){
   const tr=q.insertRow();tr.className='sum';tr.append(el('td','合計'));const c=el('td',describe(t));c.colSpan=5;tr.append(c,el('td',''));
 }
 function go(m,c){$('q').value='';month=m;sel=c;draw();openTab('detail')}
-const TABS={dash:'儀表板',attend:'出席天數',sum:'每月總表',detail:'明細',ver:'核對原始檔'};
+const TABS={dash:'儀表板',attend:'上班日統計',sum:'每月總表',detail:'明細',ver:'核對原始檔'};
 function openTab(k){
   $('tabs').replaceChildren(...Object.entries(TABS).map(([i,t])=>btn(t,i===k,()=>openTab(i))));
   document.querySelectorAll('[data-tab]').forEach(e=>e.hidden=!e.dataset.tab.split(' ').includes(k));
