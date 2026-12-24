@@ -9,7 +9,7 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 section{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:16px}
 p{margin:4px 0}.mut{color:var(--mut);font-size:14px}.warn{color:var(--warn)}
 button,select,.imp{font:inherit;min-height:38px;padding:5px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);cursor:pointer}
-#q{font:inherit;min-height:38px;padding:5px 12px;border:1px solid var(--line);border-radius:6px;flex:1;max-width:420px}#det .sum td{font-weight:700;background:var(--soft)}
+#q{font:inherit;min-height:38px;padding:5px 12px;border:1px solid var(--line);border-radius:6px;flex:1;max-width:420px}#det td{vertical-align:top}#det .hit{font-weight:700;color:var(--sel)}#det .note{white-space:normal;min-width:190px}
 button:hover,.imp:hover{border-color:var(--sel)}.imp{background:var(--sel);color:#fff;border-color:var(--sel)}
 :focus-visible,.imp:focus-within{outline:3px solid #e39a2d;outline-offset:1px}
 [aria-pressed=true]{background:var(--sel);color:#fff;border-color:var(--sel)}
@@ -20,16 +20,16 @@ th{font-size:14px;color:var(--mut);font-weight:600}th:first-child,td:first-child
 .grid td{padding:2px}.grid td button{width:100%;border-color:transparent;text-align:right;padding:4px 8px;line-height:1.3}
 .grid td:first-child button{text-align:left;font-weight:600}.grid td button:hover{border-color:var(--sel)}
 .grid td button.on{background:var(--soft);border-color:var(--sel)}.grid small{display:block;color:var(--mut)}.grid tr:last-child{font-weight:700}
-#total{font-size:22px;font-weight:700;margin:0 0 6px}#det tr.pend{color:var(--mut)}#det .raw{white-space:normal;min-width:260px;font-size:14px}
+#pt .pct{font-weight:700;color:var(--sel)}#total{font-size:20px;font-weight:700;margin:0 0 6px}#det .raw{white-space:normal;min-width:260px;font-size:14px}
 input[type=file]{position:absolute;width:1px;height:1px;opacity:0}body.drag{outline:4px dashed var(--sel);outline-offset:-8px}
 details{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin-top:16px}summary{cursor:pointer;font-weight:700}table.fmt td{text-align:left;white-space:normal}table.fmt th{text-align:left}table.fmt td:last-child{min-width:250px}a{color:var(--sel)}
-.grid .off{padding:4px 8px}.big{font-size:20px;font-weight:700;margin:0 0 6px}
+.grid .off{padding:4px 8px}
 h3{font-size:16px;margin:16px 0 6px}
-#tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile{text-align:left;padding:10px 14px}.tile span,.tile small{display:block;color:var(--mut);font-size:14px}.tile strong{font-size:26px;line-height:1.3}.tile:disabled{color:inherit;cursor:default;border-color:var(--line)}
-.bar{display:grid;grid-template-columns:110px 1fr 120px 60px;gap:10px;align-items:center;width:100%;min-height:32px;padding:2px 8px;border-color:transparent;text-align:right}.bar>span:first-child{text-align:left}.bar.on{background:var(--soft);border-color:var(--sel)}.track{height:14px}.track i{display:block;height:100%;background:var(--sel);border-radius:0 4px 4px 0}
+#tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.tile{text-align:left;padding:10px 14px}.tile span,.tile small{display:block;color:var(--mut);font-size:14px}.tile strong{font-size:26px;line-height:1.3}
+.bar{display:grid;grid-template-columns:110px 1fr 120px;gap:10px;align-items:center;width:100%;min-height:32px;padding:2px 8px;border-color:transparent;text-align:right}.bar>span:first-child{text-align:left}.track{height:14px}.track i{display:block;height:100%;background:var(--sel);border-radius:0 4px 4px 0}
 #pt td:first-child,#pt th:first-child{position:sticky;left:0;background:#fff}
 [hidden]{display:none!important}#tabs{position:sticky;top:0;z-index:2;background:var(--bg);margin:10px 0 -6px;padding:8px 0}#tabs button{font-weight:700;padding:8px 18px}
-#sw,#swK,#swF,#swL{margin-bottom:5px}#sw button,#swK button,#swF button,#swL button{min-height:30px;padding:2px 10px;font-size:14px}
+#sw,#swK,#swF,#swL,#swO{margin-bottom:5px}#sw button,#swK button,#swF button,#swL button,#swO button,#cs button{min-height:30px;padding:2px 10px;font-size:14px}
 .box{max-height:62vh}.box th{position:sticky;top:0;background:#fff;box-shadow:0 1px var(--line)}
 </style></head><body><main>
 <header><div><h1>出勤刷卡驗算</h1><p class="mut" id="src"></p></div>
@@ -37,18 +37,16 @@ h3{font-size:16px;margin:16px 0 6px}
 <p id="msg" class="warn" role="status"></p>
 <div id="app" hidden>
 <nav class="row" id="tabs" aria-label="切換頁面"></nav>
-<section data-tab="dash attend"><h2 id="dashT"></h2><div class="row" id="dmr"></div><div data-tab="dash"><div id="tiles"></div>
-<p class="mut">上班日＝刷卡到班＋請假合計。每個上班日 8 小時，請假幾小時就算幾小時，不分假別（公假、公差也算在內），其餘算刷卡到班。</p></div>
-<div class="row" id="sw"></div><div class="row" id="swK"></div><div class="row" id="swF"></div><div class="row" id="swL"></div>
+<section data-tab="dash month"><h2 id="dashT"></h2><div class="row" id="dmr"></div><div data-tab="dash"><div id="tiles"></div></div>
+<p class="mut">打卡日＝當天有刷卡或忘刷登載的日子，請半天但有來也算。整天請假（休假、事假、病假、公差等，含事後補登）不算打卡日，也不算應刷次數。</p>
+<div class="row" id="sw"></div><div class="row" id="swK"></div><div class="row" id="swL"></div><div class="row" id="swO"></div><div class="row" id="swF"></div>
 <div data-tab="dash"><div id="bars"></div></div>
-<div data-tab="attend"><div class="row" id="pv"></div><div class="scroll"><table id="pt" class="grid"></table></div></div>
-<p class="mut">8 小時＝1 天，占比都是占上班日。各假別相加＝請假合計。刷卡註記（例如忘刷卡）沒有時數，當天有就算 1 天，不加進上班日。點數字可看是哪幾天。</p>
-<div id="pd" hidden><p class="big" id="pdT" style="margin-top:14px"></p><div class="scroll box"><table id="pl"></table></div></div></section>
-<section data-tab="sum"><h2>每月總表</h2><p class="mut">點任何一格，會切到「明細」列出那幾筆。</p><div class="scroll"><table id="sum" class="grid"></table></div></section>
-<section data-tab="detail"><h2>明細</h2><div class="row"><b>搜尋</b><input type="search" id="q" aria-label="搜尋明細" placeholder="例如：3月 病假、事假、03-15"></div>
-<div class="row" id="ms"></div><div class="row" id="cs"></div>
+<div data-tab="month"><div class="row" id="pv"></div><div class="scroll"><table id="pt" class="grid"></table></div></div>
+<p class="mut">忘刷由本人在系統登載實際時間，只算次數，不換算小時或天。忘刷占比＝忘刷次數 ÷ 應刷次數（打卡日 × 2，多刷也只算 2 次）。火車誤點有刷卡，只是不算遲到，占比＝誤點次數 ÷ 應刷上班卡次數（打卡日 × 1）。點數字可看是哪幾天。</p></section>
+<section data-tab="detail"><h2>刷卡明細</h2><div class="row"><b>搜尋</b><input type="search" id="q" aria-label="搜尋刷卡明細" placeholder="例如：3月 病假、忘刷卡、03-15"></div>
+<div class="row" id="ms"></div><div class="row" id="sc"></div><div class="row" id="cs"></div>
 <p id="total" aria-live="polite"></p><p id="sub"></p><p class="mut" id="chk"></p><div class="scroll box"><table id="det"></table></div></section>
-<section data-tab="ver"><h2>核對原始檔</h2><p class="mut">左邊直接在原始文字中數關鍵字，右邊是本頁解析出的筆數，兩種算法應該相同。</p><div class="scroll"><table id="ver"></table></div><div id="bad"></div></section>
+<section data-tab="ver"><h2>核對原始檔</h2><p class="mut">左邊直接在原始文字中數關鍵字，右邊是本頁解析出的筆數，兩種算法應該相同。</p><div class="scroll"><table id="ver"></table></div><p id="due" style="margin-top:12px"></p><div id="bad"></div></section>
 </div>
 <details id="fmt" open><summary>檔案格式說明</summary>
 <p>第一次使用，請先把資料整理成下面的欄位。<span id="sample">可以<a href="sample.csv" download>下載範例檔</a>，照著填再匯入。</span></p>
@@ -64,10 +62,10 @@ h3{font-size:16px;margin:16px 0 6px}
 <li>狀態含「已批核、已核、核准」才計入加總；批核中、駁回、銷假等只列出，不計入。</li>
 <li>同一天請兩張假，就寫兩列，日期和刷卡紀錄重複填。跨日假單每天寫一列。</li>
 <li>一個工作表放一個人的資料；有多個工作表時，右上角可以切換。</li></ul></details>
-<p class="mut">可匯入 ODS、XLS、XLSX、CSV，須有「日期、刷卡紀錄、差假狀況」欄位。時數扣除 12:30–13:30 午休，8 小時為 1 天。跨日假單逐日計算，每天算 1 次。未核准的假單會列出，但不計入加總。<br>上班日以刷卡檔「上下班狀況」有填的日子計算，放假與颱風假是空白，自動不算。檔案只在這台電腦的瀏覽器內讀取，不會上傳。<br>v1.10｜2026-12-24</p>
+<p class="mut">可匯入 ODS、XLS、XLSX、CSV，須有「日期、刷卡紀錄、差假狀況」欄位。時數扣除 12:30–13:30 午休，8 小時為 1 天。跨日假單逐日計算，每天算 1 次。未核准的假單會列出，但不計入加總。<br>應出勤日以刷卡檔「上下班狀況」有填的日子計算，放假與颱風假是空白，自動不算。檔案只在這台電腦的瀏覽器內讀取，不會上傳。<br>v1.16｜2026-12-24</p>
 </main>
 <script src="lib/xlsx.full.min.js"></script>
-<script src="core.js?v=1.10"></script>
+<script src="core.js?v=1.16"></script>
 <!--PRELOAD-->
-<script src="app.js?v=1.10"></script>
+<script src="app.js?v=1.16"></script>
 </body></html>
