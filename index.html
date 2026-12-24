@@ -42,7 +42,7 @@ h3{font-size:16px;margin:16px 0 6px}
 <div class="row" id="sw"></div><div class="row" id="swK"></div><div class="row" id="swL"></div><div class="row" id="swO"></div><div class="row" id="swF"></div>
 <div data-tab="dash"><div id="bars"></div></div>
 <div data-tab="month"><div class="row" id="pv"></div><div class="scroll"><table id="pt" class="grid"></table></div></div>
-<p class="mut">忘刷由本人在系統登載實際時間，只算次數，不換算小時或天。忘刷占比＝忘刷次數 ÷ 應刷次數（打卡日 × 2，多刷也只算 2 次）。火車誤點有刷卡，只是不算遲到，占比＝誤點次數 ÷ 應刷上班卡次數（打卡日 × 1）。點數字可看是哪幾天。</p></section>
+<p class="mut">忘刷由本人在系統登載實際時間，只算次數，不換算小時或天。忘刷占比＝忘刷次數 ÷ 應刷次數（打卡日 × 2，多刷也只算 2 次）。誤點有刷卡，只是不算遲到，占比＝誤點次數 ÷ 應刷上班卡次數（打卡日 × 1）。點數字可看是哪幾天。</p></section>
 <section data-tab="detail"><h2>刷卡明細</h2><div class="row"><b>搜尋</b><input type="search" id="q" aria-label="搜尋刷卡明細" placeholder="例如：3月 病假、忘刷卡、03-15"></div>
 <div class="row" id="ms"></div><div class="row" id="sc"></div><div class="row" id="cs"></div>
 <p id="total" aria-live="polite"></p><p id="sub"></p><p class="mut" id="chk"></p><div class="scroll box"><table id="det"></table></div></section>
@@ -62,10 +62,10 @@ h3{font-size:16px;margin:16px 0 6px}
 <li>狀態含「已批核、已核、核准」才計入加總；批核中、駁回、銷假等只列出，不計入。</li>
 <li>同一天請兩張假，就寫兩列，日期和刷卡紀錄重複填。跨日假單每天寫一列。</li>
 <li>一個工作表放一個人的資料；有多個工作表時，右上角可以切換。</li></ul></details>
-<p class="mut">可匯入 ODS、XLS、XLSX、CSV，須有「日期、刷卡紀錄、差假狀況」欄位。時數扣除 12:30–13:30 午休，8 小時為 1 天。跨日假單逐日計算，每天算 1 次。未核准的假單會列出，但不計入加總。<br>應出勤日以刷卡檔「上下班狀況」有填的日子計算，放假與颱風假是空白，自動不算。檔案只在這台電腦的瀏覽器內讀取，不會上傳。<br>v1.16｜2026-12-24</p>
+<p class="mut">可匯入 ODS、XLS、XLSX、CSV，須有「日期、刷卡紀錄、差假狀況」欄位。時數扣除 12:30–13:30 午休，8 小時為 1 天。跨日假單逐日計算，每天算 1 次。未核准的假單會列出，但不計入加總。<br>應出勤日以刷卡檔「上下班狀況」有填的日子計算，放假與颱風假是空白，自動不算。檔案只在這台電腦的瀏覽器內讀取，不會上傳。<br>v1.17｜2026-12-24</p>
 </main>
 <script src="lib/xlsx.full.min.js"></script>
-<script src="core.js?v=1.16"></script>
+<script src="core.js?v=1.17"></script>
 <!--PRELOAD-->
-<script src="app.js?v=1.16"></script>
+<script src="app.js?v=1.17"></script>
 </body></html>
